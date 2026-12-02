@@ -910,7 +910,7 @@ Binance:{'Crypto (USDT)':mkl('BTCUSDT=Bitcoin;ETHUSDT=Ethereum;BNBUSDT=BNB;SOLUS
 Demo:{'Simulated':mkl('DEMO=Demo Market')}};
 const PAL=['#4d7cff','#ffb938','#e91e63','#00bcd4','#ffeb3b','#9c27b0'];
 let DM=0,ER='',D=[],ws,tm,pi,ld=0,tf=60,ct=0,W=0,Hh=0,dpr=1,r=0,bw=8,cx=null,cy=null,pn=[],dr=[],tool=null,tmp=null,pc=0,vc=null,yl=null,yh=null,again=1,pd=2,sy='R_100',sn='Volatility 100 Index',grp=null;
-let cd=0,cT=0,DK='',RB=0,BWI=0;const CC=new Map();
+let cd=0,cT=0,DK='',RB=0,BWI=0,DMW=0;const CC=new Map();
 let act=[{k:'ema',p:[20]},{k:'rsi',p:[14]},{k:'bot',p:[]}];
 try{const s=JSON.parse(localStorage[K('oc')]);if(Array.isArray(s)&&s.length&&s.every(a=>IND[a.k]))act=s}catch(e){}
 let hs=0;try{const s=JSON.parse(localStorage[K('ocp')]);if(MK[s.s]){SRC.value=s.s;sy=s.y;sn=s.n;tf=s.t;ct=s.c;hs=1}}catch(e){}
@@ -1045,9 +1045,9 @@ $('lc').onclick=()=>{sm('lm',0);tool='a';tmp=null;tb();toast('Tap the chart wher
 ['am','lm'].forEach(id=>$(id).onclick=e=>{if(e.target.id==id)sm(id,0)});
 addEventListener('storage',e=>{if(e.key=='ocm'&&e.newValue)theme(e.newValue,1);if(e.key=='ocd'){try{DR=JSON.parse(e.newValue)||{};dr=DR[sy]||(DR[sy]=[])}catch(x){}}if(e.key=='oca')rdS();if(e.key=='ocs'){try{SG=JSON.parse(e.newValue)||{}}catch(x){}}alUI();again=1});
 /* Deriv account (PAT + App ID): REST sign-in -> OTP -> authenticated WebSocket for the live balance */
-const API='https://api.derivws.com/trading/v1/options';let ACC=null,acw,acp;
+const API='https://api.derivws.com/trading/v1/options';let ACC=null,acw,acp,acF=0,acT=0,acR=0;
 try{ACC=JSON.parse(localStorage.oct)}catch(e){}
-async function acIn(sel){const a=$('aa').value.trim(),t=$('at').value.trim(),z=$('az');if(!a||!t){z.textContent='Enter the App ID and the token';return}z.textContent='Signing in…';
+async function acIn(sel,auto){clearTimeout(acT);const a=$('aa').value.trim(),t=$('at').value.trim(),z=$('az');if(!a||!t){z.textContent='Enter the App ID and the token';return}z.textContent='Signing in…';
  try{const h={Authorization:'Bearer '+t,'Deriv-App-ID':a};let r=await fetch(API+'/accounts',{headers:h}),j=await r.json();
   if(!r.ok)throw new Error(j.errors&&j.errors[0]?j.errors[0].message:'HTTP '+r.status);
   const L2=(Array.isArray(j.data)?j.data:[j.data]).filter(x=>x&&x.account_id);if(!L2.length)throw new Error('No Options accounts on this token');
@@ -1056,11 +1056,12 @@ async function acIn(sel){const a=$('aa').value.trim(),t=$('at').value.trim(),z=$
   r=await fetch(API+'/accounts/'+ac.account_id+'/otp',{method:'POST',headers:h});j=await r.json();
   if(!r.ok||!j.data||!j.data.url)throw new Error(j.errors&&j.errors[0]?j.errors[0].message:'OTP request failed ('+r.status+')');
   ACC={a,t,id:ac.account_id,ty:ac.account_type};try{localStorage.oct=JSON.stringify(ACC)}catch(e){}acWs(j.data.url);z.textContent='Signed in to '+ac.account_id}
- catch(e){z.textContent='Sign-in failed: '+(e.message=='Failed to fetch'?'the browser blocked the request (network or CORS). Serve this file over http://localhost instead of opening it from disk.':e.message)}}
+
+ catch(e){if(auto&&ACC&&!/token|unauthori|forbidden|invalid|expired|401|403/i.test(String(e.message))){z.textContent='Reconnecting…';acT=setTimeout(()=>ACC&&acIn(ACC.id,1),Math.min(30000,1500*Math.pow(2,Math.min(acF++,4))));return}z.textContent='Sign-in failed: '+(e.message=='Failed to fetch'?'the browser blocked the request (network or CORS). Serve this file over http://localhost instead of opening it from disk.':e.message)}}
 function acWs(u){if(acw){acw.onclose=null;try{acw.close()}catch(e){}}clearInterval(acp);const w=acw=new WebSocket(u);
- w.onopen=()=>{w.send('{"balance":1,"subscribe":1}');acp=setInterval(()=>w.readyState==1&&w.send('{"ping":1}'),25000)};
- w.onmessage=e=>{const m=JSON.parse(e.data);if(m.balance){const b=$('ac');b.textContent=(ACC.ty=='real'?'REAL ':'DEMO ')+(+m.balance.balance).toLocaleString(undefined,{minimumFractionDigits:2})+' '+m.balance.currency;b.className=ACC.ty=='real'?'real':''}};
- w.onclose=()=>{if(acw===w&&ACC){$('ac').textContent='Reconnecting…';setTimeout(()=>acw===w&&ACC&&acIn(ACC.id),4000)}}}
+ w.onopen=()=>{acF=0;acR=Date.now();w.send('{"balance":1,"subscribe":1}');acp=setInterval(()=>{if(w.readyState!=1)return;if(Date.now()-acR>70000&&!document.hidden){try{w.close()}catch(e){}return}w.send('{"ping":1}')},25000)};
+ w.onmessage=e=>{acR=Date.now();let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.balance){const b=$('ac');b.textContent=(ACC.ty=='real'?'REAL ':'DEMO ')+(+m.balance.balance).toLocaleString(undefined,{minimumFractionDigits:2})+' '+m.balance.currency;b.className=ACC.ty=='real'?'real':''}};
+ w.onclose=()=>{if(acw===w&&ACC){$('ac').textContent='Reconnecting…';acT=setTimeout(()=>acw===w&&ACC&&acIn(ACC.id,1),Math.min(30000,1500*Math.pow(2,Math.min(acF++,4))))}}}
 $('st').onclick=()=>{if(SRC.value=='Deriv')toast('Connection log\n'+(LOG.join('\n')||'no events yet'))};$('ac').onclick=()=>sm('am',1);$('ag').onclick=()=>acIn($('ax').value);
 $('ao').onclick=()=>{ACC=null;try{localStorage.removeItem('oct')}catch(e){}if(acw){acw.onclose=null;try{acw.close()}catch(e){}acw=null}clearInterval(acp);$('ac').textContent='Account';$('ac').className='';$('at').value='';$('az').textContent='Signed out and credentials removed'};
 /* layouts: every pane is an independent chart instance (#pane1..4) in a grid */
@@ -1094,55 +1095,90 @@ const kill=x=>{if(!x)return;x.onopen=x.onmessage=x.onerror=x.onclose=null;try{x.
 const rdel=()=>Math.min(250*Math.pow(2,RB++),5000);
 const ck=()=>SRC.value+'|'+sy+'|'+tf;
 const BR=['https://api.binance.com','https://data-api.binance.vision'],BWS=['wss://stream.binance.com:9443','wss://data-stream.binance.vision','wss://stream.binance.com:443'];
-function dvOpen(id,done){
- const n=EP.length,ss=[];let fin=0,k=0,fails=0,timer=0,all=0;
- const stop=()=>{fin=1;clearTimeout(timer);clearTimeout(all)};
- const check=()=>{if(fin)return;if(id!=ld){stop();ss.forEach(s=>kill(s.w));return}if(fails>=n){stop();done(null)}else if(k<n)next()};
- const next=()=>{clearTimeout(timer);if(fin||k>=n)return;if(id!=ld){check();return}
-  const i=(EI+k++)%n;let w;try{w=new WebSocket(EP[i][1])}catch(e){fails++;check();return}
-  ss.push({w,i});w.onerror=()=>{};
-  w.onopen=()=>{if(fin||id!=ld){kill(w);check();return}stop();ss.forEach(s=>{if(s.w!==w)kill(s.w)});done(w,i)};
-  w.onclose=()=>{if(fin)return;fails++;check()};
-  timer=setTimeout(next,1200)};
- all=setTimeout(()=>{if(fin)return;stop();ss.forEach(s=>kill(s.w));done(null)},9000);next()}
-function dvLoad(id,keep,reused){
- const SY=sy,TF=tf,hint=()=>FA>=EP.length&&location.protocol=='file:'?' – this file is opened from disk (null origin); host it (GitHub Pages) or serve it on localhost':'';
- let w=null,got=0,heard=0,to=0;
+/* ---------- Deriv connection manager ----------
+   ONE shared socket for the whole app (chart, market list, watchlist, Strategy hunter, Sentinel). Every module still uses a
+   WebSocket-shaped object (DSock) but they are multiplexed over the single real connection, so the app can never exhaust
+   Deriv's per-IP connection limits or hammer the server with reconnect storms.
+   - connect: endpoints are raced 1.5 s apart; a slow handshake is never cancelled by a newer attempt (only itself after 15 s)
+   - never gives up: exponential backoff with jitter (1 s .. 30 s), instantly retried on 'online' / tab resume
+   - heartbeat: ping when idle, reconnect when nothing is heard for 35 s, tab-resume probe
+   - requests of background modules are paced (120 ms) so a reconnect cannot trip Deriv's rate limit; the chart bypasses the queue */
+const DV={ws:null,open:0,connecting:0,vs:new Set(),map:new Map(),sub:new Map(),orph:new Set(),rid:0,q:[],qt:0,rx:0,fail:0,tm:0,hb:0,rot:0,onst:null};
+function dvSt(t){lg(t);if(DV.onst)DV.onst(t)}
+function dvConnect(){
+ if(DV.open||DV.connecting)return;DV.connecting=1;clearTimeout(DV.tm);
+ const n=EP.length,att=[];let k=0,done=0,fails=0,nx=0;
+ const lose=()=>{if(done)return;fails++;if(fails>=n&&k>=n){done=1;clearTimeout(nx);DV.connecting=0;retry()}else if(k<n){clearTimeout(nx);next()}};
+ const next=()=>{if(done||k>=n)return;const i=(EI+k++)%n;let w;try{w=new WebSocket(EP[i][1])}catch(e){lose();return}
+  att.push(w);const to=setTimeout(()=>{try{w.close()}catch(e){}},15000);
+  w.onerror=()=>{};
+  w.onopen=()=>{clearTimeout(to);if(done){try{w.close()}catch(e){}return}done=1;clearTimeout(nx);
+   att.forEach(x=>{if(x!==w){x.onopen=x.onmessage=x.onerror=x.onclose=null;try{x.close()}catch(e){}}});dvUp(w,i)};
+  w.onclose=()=>{clearTimeout(to);lose()};
+  nx=setTimeout(next,1500)};
+ next()}
+function retry(){if(!DV.vs.size)return;DV.fail++;const d=Math.round(Math.min(20000,1000*Math.pow(2,Math.min(DV.fail-1,5)))*(.75+Math.random()*.5));
+ dvSt('Deriv unreachable'+(navigator.onLine===false?' (no internet)':'')+' – retrying in '+Math.ceil(d/1000)+'s (attempt '+DV.fail+')'+(DV.fail>=2&&location.protocol=='file:'?' – this file is opened from disk (null origin); host it (GitHub Pages) or serve it on localhost':''));
+ DV.tm=setTimeout(dvConnect,d)}
+function dvUp(w,i){DV.ws=w;DV.open=1;DV.connecting=0;DV.fail=0;DV.rx=Date.now();EI=i;try{localStorage.oce=EI}catch(e){}
+ lg('Deriv socket up via '+EP[i][0]);w.onmessage=dvMsg;w.onerror=()=>{};w.onclose=()=>dvDown(w);
+ clearInterval(DV.hb);DV.hb=setInterval(dvBeat,10000);DV.vs.forEach(v=>v._open())}
+function dvDown(w){if(DV.ws!==w)return;DV.ws=null;DV.open=0;clearInterval(DV.hb);clearTimeout(DV.qt);DV.qt=0;DV.q.length=0;DV.map.clear();DV.sub.clear();DV.orph.clear();
+ lg('Deriv socket lost');[...DV.vs].forEach(v=>v._drop());setTimeout(()=>{if(DV.vs.size)dvConnect()},150)}
+function dvReset(w){if(!w)return;w.onmessage=w.onclose=null;try{w.close()}catch(e){}dvDown(w)}
+function dvBeat(){const w=DV.ws;if(!w||w.readyState!=1)return;const idle=Date.now()-DV.rx;
+ if(idle>35000&&!document.hidden){lg('heartbeat lost ('+Math.round(idle/1000)+'s silent) – reconnecting');dvReset(w);return}
+ if(idle>8000){try{w.send('{"ping":1,"req_id":0}')}catch(e){dvReset(w)}}}
+function dvProbe(){const w=DV.ws;if(!w||w.readyState!=1){dvKick();return}const t0=Date.now();try{w.send('{"ping":1,"req_id":0}')}catch(e){dvReset(w);return}setTimeout(()=>{if(DV.ws===w&&DV.rx<t0){lg('no reply to resume probe – reconnecting');dvReset(w)}},4000)}
+function dvKick(){DV.fail=0;if(DV.open||DV.connecting)return;clearTimeout(DV.tm);dvConnect()}
+function dvRotate(why){if(Date.now()-DV.rot<8000)return;DV.rot=Date.now();EI=(EI+1)%EP.length;lg('switching endpoint to '+EP[EI][0]+' ('+why+')');dvReset(DV.ws)}
+function dvTx(m,pri){const w=DV.ws;if(!w||w.readyState!=1)return;if(pri){try{w.send(JSON.stringify(m))}catch(e){}return}DV.q.push(m);dvPump()}
+function dvPump(){if(DV.qt)return;const w=DV.ws;if(!w||w.readyState!=1){DV.q.length=0;return}const m=DV.q.shift();if(!m)return;try{w.send(JSON.stringify(m))}catch(e){}DV.qt=setTimeout(()=>{DV.qt=0;dvPump()},120)}
+function dvMsg(e){DV.rx=Date.now();let m;try{m=JSON.parse(e.data)}catch(x){return}
+ const g=m.req_id!=null?m.req_id:(m.echo_req&&m.echo_req.req_id),ent=g!=null?DV.map.get(+g):null,sid=(m.subscription&&m.subscription.id)||(m.ohlc&&m.ohlc.id)||(m.tick&&m.tick.id);
+ let v=ent&&ent.v;if(!v&&sid)v=DV.sub.get(sid);
+ if(!v||v.readyState!=1){if(sid&&!DV.sub.has(sid)&&!DV.orph.has(sid)){DV.orph.add(sid);dvTx({forget:sid},1)}return}
+ if(m.subscription&&m.subscription.id&&!DV.sub.has(m.subscription.id)){DV.sub.set(m.subscription.id,v);v._subs.add(m.subscription.id)}
+ if(ent){if(ent.o===undefined){delete m.req_id;if(m.echo_req)delete m.echo_req.req_id}else{m.req_id=ent.o;if(m.echo_req)m.echo_req.req_id=ent.o}}
+ v.__last=Date.now();if(v.onmessage)v.onmessage({data:JSON.stringify(m)})}
+class DSock{constructor(pri){this.readyState=0;this.pri=pri;this._subs=new Set();this._g=new Set();this.onopen=this.onmessage=this.onerror=this.onclose=null;DV.vs.add(this);if(DV.open)setTimeout(()=>this._open(),0);else dvConnect()}
+ _open(){if(this.readyState!=0)return;this.readyState=1;this.onopen&&this.onopen()}
+ _drop(){if(this.readyState==3)return;this.readyState=3;DV.vs.delete(this);this._free();const f=this.onclose;f&&f()}
+ _free(){this._subs.forEach(id=>DV.sub.delete(id));this._g.forEach(g=>DV.map.delete(g));this._subs.clear();this._g.clear()}
+ send(d){if(this.readyState!=1)return;let m;try{m=JSON.parse(d)}catch(e){return}
+  if(m.ping){setTimeout(()=>{if(this.readyState==1&&Date.now()-DV.rx<40000&&this.onmessage)this.onmessage({data:'{"msg_type":"ping","ping":"pong"}'})},0);return}
+  if(m.forget_all){const s=[...this._subs];this._subs.clear();s.forEach(id=>{DV.sub.delete(id);dvTx({forget:id},1)});return}
+  const g=++DV.rid;DV.map.set(g,{v:this,o:m.req_id});this._g.add(g);m.req_id=g;dvTx(m,this.pri)}
+ close(){if(this.readyState==3)return;const s=[...this._subs];this.readyState=3;DV.vs.delete(this);this._free();s.forEach(id=>dvTx({forget:id},1));setTimeout(()=>{this.onclose&&this.onclose()},0)}}
+function dvLoad(id,keep){
+ const SY=sy,TF=tf;let w=null,got=0,heard=0,to=0;
  const Q=()=>[{ticks_history:SY,adjust_start_time:1,count:1000,end:'latest',style:'candles',granularity:TF,subscribe:1,req_id:id},
   {ticks_history:SY,count:1000,end:'latest',style:'candles',granularity:TF,subscribe:1,req_id:id},
   {ticks_history:SY,count:5000,end:'latest',style:'ticks',subscribe:1,req_id:id}][DM];
- const rc=()=>{if(id!=ld)return;S(D.length?'Reconnecting…':(ER||'Can’t reach the feed – retrying…'),'off');setTimeout(()=>id==ld&&load(1),rdel())};
- const rotate=msg=>{if(id!=ld||got)return;const was=EP[EI][0];FA++;EI=(EI+1)%EP.length;DM=0;ER='Deriv: '+msg+' ('+was+') – trying '+EP[EI][0]+hint();lg(ER);S(ER,'');clearTimeout(to);kill(w);if(ws===w)ws=null;setTimeout(()=>id==ld&&load(1),FA>EP.length*3?6000:300)};
+ const rc=()=>{if(id!=ld)return;clearTimeout(to);S(D.length?'Reconnecting…':'Reconnecting to Deriv…','off');setTimeout(()=>id==ld&&load(1),rdel())};
+ const arm=()=>{clearTimeout(to);to=setTimeout(()=>{if(id!=ld||got)return;if(heard)modeFail('no chart data returned');else{lg('no response to the chart request in 7s');dvRotate('no response');rc()}},7000)};
  const send=()=>{try{w.send(JSON.stringify(Q()))}catch(e){}arm()};
- const modeFail=msg=>{if(id!=ld||got)return;if(DM<2){DM++;lg('mode '+DM+': '+msg);try{w.send('{"forget_all":["candles","ticks"]}')}catch(e){}send()}else rotate(msg)};
- const arm=()=>{clearTimeout(to);to=setTimeout(()=>{if(id!=ld||got)return;
-  if(reused){reused=0;lg('shared socket silent – reconnecting');kill(w);if(ws===w)ws=null;load(1);return}
-  heard?modeFail('no chart data returned'):rotate('no response in 6s')},reused?3500:6000)};
- const ok=()=>{if(!got){got=1;FA=0;RB=0;ER='';w.__ok=1;w.__dm=DM;clearTimeout(to);try{localStorage.oce=EI}catch(e){}lg('LIVE via '+EP[EI][0]+' mode '+DM)}S('LIVE · '+EP[EI][0]+(DM==2?' (candles built from ticks)':''),'live')};
+ const modeFail=msg=>{if(id!=ld||got)return;if(DM<2){DM++;lg('mode '+DM+': '+msg);try{w.send('{"forget_all":1}')}catch(e){}send()}
+  else{DM=0;ER='Deriv: '+msg;lg(ER);S(ER,'off');clearTimeout(to);kill(w);ws=null;setTimeout(()=>id==ld&&load(1),8000)}};
+ const ok=()=>{if(!got){got=1;RB=0;ER='';DMW=DM;DV.onst=null;clearTimeout(to);lg('LIVE via '+EP[EI][0]+' mode '+DM)}S('LIVE · '+EP[EI][0]+(DM==2?' (candles built from ticks)':''),'live')};
  const mine=m=>{if(m.req_id!=null)return m.req_id==id;const e=m.echo_req||{};
   if(m.ohlc)return m.ohlc.symbol==SY&&(!m.ohlc.granularity||+m.ohlc.granularity==TF);
   if(m.tick)return m.tick.symbol==SY;
   if(e.ticks_history)return e.ticks_history==SY&&(e.style=='ticks'||+e.granularity==TF);return true};
  const tk=(t,p)=>{const b=Math.floor(t/TF)*TF,x=D[D.length-1];if(x&&x.t==b)upd({...x,c:p,h:Math.max(x.h,p),l:Math.min(x.l,p)});else upd({t:b,o:p,h:p,l:p,c:p,v:0})};
  const pip=m=>{if(m.pip_size>0)pd=Math.min(8,Math.max(0,Math.round(-Math.log10(m.pip_size))))};
- const bind=()=>{w.__last=Date.now();w.onerror=()=>{};
-  clearInterval(pi);pi=setInterval(()=>{if(w.readyState!=1)return;if(got&&Date.now()-w.__last>45000){lg('stale socket, reconnecting');try{w.close()}catch(e){}return}try{w.send('{"ping":1}')}catch(e){}},20000);
-  w.onmessage=e=>{w.__last=Date.now();let m;try{m=JSON.parse(e.data)}catch(x){return}
-   if(m.msg_type=='ping'||(m.echo_req&&(m.echo_req.forget_all||m.echo_req.ping)))return;if(!mine(m))return;heard=1;
-   const er=m.error||(m.errors&&m.errors[0]);if(er){const t=er.message||er.code||'request rejected';if(!got)modeFail(t);else{lg('error '+t);S('Deriv: '+t,'off')}return}
-   if(m.candles){ok();setD(m.candles.map(k=>({t:+k.epoch,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:0})),keep);pip(m)}
-   else if(m.ohlc){const k=m.ohlc;ok();upd({t:+k.open_time,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:0})}
-   else if(m.history&&m.history.prices){const a=[],T=m.history.times,P=m.history.prices;for(let i=0;i<P.length;i++){const b=Math.floor(T[i]/TF)*TF,p=+P[i],x=a[a.length-1];if(x&&x.t==b){x.c=p;x.h=Math.max(x.h,p);x.l=Math.min(x.l,p)}else a.push({t:b,o:p,h:p,l:p,c:p,v:0})}
-    if(a.length){ok();setD(a,keep);pip(m)}}
-   else if(m.tick){ok();tk(+m.tick.epoch,+m.tick.quote)}};
-  w.onclose=()=>{if(id!=ld)return;clearTimeout(to);if(ws===w)ws=null;
-   if(!got){if(DM<2){DM++;lg('connection closed, trying mode '+DM);setTimeout(()=>id==ld&&load(1),200)}else rotate('connection closed')}
-   else{lg('socket closed, reconnecting');rc()}}};
- if(reused){w=ws;try{w.send('{"forget_all":["candles","ticks"]}')}catch(e){kill(w);ws=null;return dvLoad(id,keep,0)}bind();send();lg('switch '+SY+' '+TF+'s on shared socket')}
- else{lg('connect '+EP[EI][0]+' (racing '+EP.length+' endpoints) '+SY+' '+TF+'s');
-  dvOpen(id,(s,i)=>{if(id!=ld){kill(s);return}
-   if(!s){FA++;ER='Deriv: could not connect to any endpoint'+hint();lg(ER);S(ER,'off');setTimeout(()=>id==ld&&load(1),Math.min(1000*FA,6000));return}
-   EI=i;w=ws=s;w.__dv=1;w.__ep=i;bind();send()})}}
+ DV.onst=t=>{if(id==ld&&!got)S(t,'')};
+ w=ws=new DSock(1);w.__dv=1;w.__last=Date.now();
+ w.onopen=()=>{lg('chart '+SY+' '+TF+'s on the shared socket');send()};
+ w.onmessage=e=>{w.__last=Date.now();let m;try{m=JSON.parse(e.data)}catch(x){return}
+  if(m.msg_type=='ping'||(m.echo_req&&(m.echo_req.forget_all||m.echo_req.forget||m.echo_req.ping)))return;if(!mine(m))return;heard=1;
+  const er=m.error||(m.errors&&m.errors[0]);if(er){const t=er.message||er.code||'request rejected';if(!got)modeFail(t);else{lg('error '+t);S('Deriv: '+t,'off')}return}
+  if(m.candles){ok();setD(m.candles.map(k=>({t:+k.epoch,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:0})),keep);pip(m)}
+  else if(m.ohlc){const k=m.ohlc;ok();upd({t:+k.open_time,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:0})}
+  else if(m.history&&m.history.prices){const a=[],T=m.history.times,P=m.history.prices;for(let i=0;i<P.length;i++){const b=Math.floor(T[i]/TF)*TF,p=+P[i],x=a[a.length-1];if(x&&x.t==b){x.c=p;x.h=Math.max(x.h,p);x.l=Math.min(x.l,p)}else a.push({t:b,o:p,h:p,l:p,c:p,v:0})}
+   if(a.length){ok();setD(a,keep);pip(m)}}
+  else if(m.tick){ok();tk(+m.tick.epoch,+m.tick.quote)}};
+ w.onclose=()=>{if(id!=ld)return;if(ws===w)ws=null;lg(got?'socket closed, reconnecting':'socket closed before any data');rc()}}
 function bnLoad(id,keep){
  const iv=TFS.find(x=>x[1]==tf)[0],SY=sy.toUpperCase(),sl=sy.toLowerCase(),buf=[];let ready=0,tries=0;
  const rc=()=>{if(id!=ld)return;S(D.length?'Reconnecting…':'Binance unreachable – retrying…','off');setTimeout(()=>id==ld&&load(1),rdel())};
@@ -1161,21 +1197,21 @@ function bnLoad(id,keep){
 function load(keep){if(RP.on&&!keep)rpEnd();if(!keep)BT.tr=[];
  const k0=keep,prev=ws;ws=null;clearInterval(tm);clearInterval(pi);const id=++ld;
  if(!keep){if(D.length&&DK&&!RP.on&&DK.indexOf('Demo|')!=0){CC.set(DK,{d:D,pd,t:Date.now()});if(CC.size>14)CC.delete(CC.keys().next().value)}
-  DM=0;ER='';D=[];DK='';dr=DR[sy]||(DR[sy]=[]);tmp=null;vc=null;yl=null;YM=0;
+  DM=DMW;ER='';D=[];DK='';dr=DR[sy]||(DR[sy]=[]);tmp=null;vc=null;yl=null;YM=0;
   const key=ck(),h=SRC.value!='Demo'&&CC.get(key);if(h&&Date.now()-h.t<36e5){CC.delete(key);D=h.d.slice();pd=h.pd;DK=key;keep=1;fit()}}
- const reuse=!k0&&SRC.value=='Deriv'&&prev&&prev.__dv&&prev.__ok&&prev.readyState==1&&prev.__ep==EI&&Date.now()-(prev.__last||0)<45000;
- if(prev){if(reuse){prev.onmessage=prev.onerror=prev.onclose=null;ws=prev;DM=prev.__dm||0}else kill(prev)}
+ if(prev)kill(prev);
  S(D.length?'Updating…':'Connecting…','');draw();
  if(SRC.value=='Demo')return demo();
- if(SRC.value=='Binance')bnLoad(id,keep);else dvLoad(id,keep,reuse)}
-function loadMk(){if(MK.dl)return;MK.dl=1;let i=EI,n=0;const go=()=>{if(n++>=EP.length){MK.dl=0;return}const w=new WebSocket(EP[i%EP.length][1]);i++;let ok=0;const t=setTimeout(()=>{if(!ok)try{w.close()}catch(e){}},8000);
+ if(SRC.value=='Binance')bnLoad(id,keep);else dvLoad(id,keep)}
+function loadMk(){if(MK.dl)return;MK.dl=1;let n=0;const go=()=>{if(n++>=4){MK.dl=0;return}const w=new DSock();let fin=0;
+ const again=()=>{if(fin)return;fin=1;clearTimeout(t);kill(w);setTimeout(go,Math.min(10000,2000*n))},t=setTimeout(again,20000);
  w.onopen=()=>w.send('{"active_symbols":"brief"}');
- w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
-  if(m.active_symbols&&m.active_symbols.length){ok=1;clearTimeout(t);const o={},MN={synthetic_index:'Derived Indices',forex:'Forex',indices:'Stock Indices',commodities:'Commodities & Metals',cryptocurrency:'Cryptocurrencies',stocks:'Stocks'};
+ w.onmessage=e=>{if(fin)return;let m;try{m=JSON.parse(e.data)}catch(x){return}
+  if(m.active_symbols&&m.active_symbols.length){fin=1;clearTimeout(t);const o={},MN={synthetic_index:'Derived Indices',forex:'Forex',indices:'Stock Indices',commodities:'Commodities & Metals',cryptocurrency:'Cryptocurrencies',stocks:'Stocks'};
    m.active_symbols.forEach(a=>{const sy2=a.underlying_symbol||a.symbol;if(!sy2)return;const q=MN[a.market]||String(a.market||'Other').replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());(o[q]=o[q]||[]).push({s:sy2,n:a.underlying_symbol_name||a.display_name||sy2,o:!!a.exchange_is_open&&!a.is_trading_suspended})});
-   if(Object.keys(o).length){MK.Deriv=o;grp=null;fillMk()}w.close()}
-  else if(m.error||m.errors){ok=1;clearTimeout(t);try{w.close()}catch(x){}go()}};
- w.onerror=()=>{};w.onclose=()=>{clearTimeout(t);if(!ok)go()}};go()}
+   if(Object.keys(o).length){MK.Deriv=o;grp=null;fillMk()}kill(w)}
+  else if(m.error||m.errors)again()};
+ w.onclose=()=>again()};go()}
 /* ---------- rendering ---------- */
 function draw(){
  if(!W)return;g.setTransform(dpr,0,0,dpr,0,0);
@@ -1403,7 +1439,7 @@ const WQ={px:{},op:{},prev:{},ws:null,on:0,req:{},rid:0,tk:0};
 const wlSave=()=>{try{localStorage.ocw=JSON.stringify(WL)}catch(e){}};
 function goSym(s,n){const M=MK[SRC.value];let x=null;for(const k in M){const y=M[k].find(z=>z.s==s);if(y)x=y}sy=s;sn=x?x.n:(n||s);sm('mm',0);sm('wlm',0);WQ.on=0;wlClose();sp();hd();load()}
 function wlClose(){const w=WQ.ws;WQ.ws=null;if(w){w.onmessage=w.onclose=w.onerror=null;try{w.close()}catch(e){}}}
-function wlConnect(){wlClose();if(SRC.value!='Deriv'||!WQ.on)return;const w=WQ.ws=new WebSocket(EP[EI][1]);
+function wlConnect(){wlClose();if(SRC.value!='Deriv'||!WQ.on)return;const w=WQ.ws=new DSock();
  w.onopen=()=>WL.forEach(x=>wlSub(w,x.s));
  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
   if(m.tick){const s=m.tick.symbol||m.tick.underlying_symbol,p=+m.tick.quote;if(s&&p==p){WQ.prev[s]=WQ.px[s];WQ.px[s]=p;WQ.tk++;wlCell(s)}}
@@ -1661,7 +1697,7 @@ function hzData(F,tf,closed){if(closed)hzTrack(F,tf);hzRows().forEach(r=>{if(r.m
 
 /* ---- live candle feeds (one socket per market, entry + bias timeframes) ---- */
 function hzSub(F,tf,count){const id=++F.rid;F.req[id]={tf};F.ws.send(JSON.stringify({ticks_history:F.sym,adjust_start_time:1,count:count||1000,end:'latest',style:'candles',granularity:tf,subscribe:1,req_id:id}))}
-function hzConnect(F){if(!F.alive||!HZ.master)return;const w=F.ws=new WebSocket(EP[(EI+F.fail)%EP.length][1]);F.status='connecting';
+function hzConnect(F){if(!F.alive||!HZ.master)return;const w=F.ws=new DSock();F.status='connecting';
  w.onopen=()=>{F.fail=0;F.tfs.forEach(tf=>hzSub(F,tf))};
  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}F.last=Date.now();const er=m.error||(m.errors&&m.errors[0]);
   if(er){F.status='error: '+(er.message||er.code);const rq=F.req[m.req_id];if(rq&&!rq.retry){rq.retry=1;hzSub(F,rq.tf,500)}hzUI();return}
@@ -1673,7 +1709,7 @@ function hzKill(s){const F=HZ.feeds[s];if(!F)return;F.alive=0;clearTimeout(F.tim
 function hzSync(){const need={};hzRows().forEach(r=>{if(hzOn(r)){(need[r.m.s]=need[r.m.s]||new Set()).add(r.sp.tfE);need[r.m.s].add(r.sp.tfB)}});
  Object.keys(HZ.feeds).forEach(s=>{if(!need[s]||[...need[s]].sort().join()!=[...HZ.feeds[s].tfs].sort().join())hzKill(s)});
  Object.keys(need).forEach(s=>{if(!HZ.feeds[s]){const F=HZ.feeds[s]={sym:s,tfs:new Set(need[s]),cand:{},ws:null,fail:0,alive:1,req:{},sub:{},rid:0,status:'connecting',px:0};hzConnect(F)}});hzUI()}
-function hzHistory(sym,tfs,count){return new Promise((res,rej)=>{const out={},w=new WebSocket(EP[EI][1]),want=new Set(tfs);let done=0,tm=setTimeout(()=>{try{w.close()}catch(e){}rej(new Error('timeout'))},20000);
+function hzHistory(sym,tfs,count){return new Promise((res,rej)=>{const out={},w=new DSock(),want=new Set(tfs);let done=0,tm=setTimeout(()=>{try{w.close()}catch(e){}rej(new Error('timeout'))},20000);
  w.onopen=()=>tfs.forEach(tf=>w.send(JSON.stringify({ticks_history:sym,adjust_start_time:1,count,end:'latest',style:'candles',granularity:tf,req_id:tf})));
  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}const er=m.error||(m.errors&&m.errors[0]);if(er){clearTimeout(tm);try{w.close()}catch(x){}rej(new Error(er.message||'rejected'));return}
   if(m.candles){const tf=+m.req_id||(m.echo_req&&+m.echo_req.granularity);out[tf]=m.candles.map(k=>({t:+k.epoch,o:+k.open,h:+k.high,l:+k.low,c:+k.close}));if(Object.keys(out).length>=want.size){clearTimeout(tm);try{w.close()}catch(x){}res(out)}}};
@@ -1774,7 +1810,7 @@ $('zA').onclick=()=>{YM=0;yl=null;again=1;szUI()};$('zf').onclick=()=>{if(D.leng
 $('zs').onclick=()=>{const f=document.body.classList.toggle('fs');$('zs').className=f?'on':''};
 $('zt').onclick=()=>$('zc').classList.toggle('c');if(innerWidth<600)$('zc').classList.add('c');
 new ResizeObserver(size).observe($('wrap'));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SRC.value!='Demo'&&D.length&&(!ws||ws.readyState>1||Date.now()-(ws.__last||0)>25000))load(1)});addEventListener('online',()=>{if(SRC.value!='Demo'){RB=0;load(1)}});addEventListener('offline',()=>{if(SRC.value!='Demo')S('Offline – waiting for network…','off')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden||SRC.value=='Demo')return;if(SRC.value=='Deriv'){dvProbe();if(D.length&&(!ws||ws.readyState>1))load(1)}else if(D.length&&(!ws||ws.readyState>1||Date.now()-(ws.__last||0)>25000))load(1);if(ACC&&(!acw||acw.readyState>1)){acF=0;acIn(ACC.id,1)}});addEventListener('online',()=>{RB=0;dvKick();if(SRC.value!='Demo')load(1);if(ACC&&(!acw||acw.readyState>1)){acF=0;acIn(ACC.id,1)}});addEventListener('offline',()=>{if(SRC.value!='Demo')S('Offline – waiting for network…','off')});
 let m0='dark';try{m0=localStorage.ocm||'dark'}catch(e){}theme(m0,1);try{document.fonts&&document.fonts.ready.then(()=>{again=1})}catch(e){}
 /*BOOT*/if(FR)document.body.classList.add('fr');$('lay').value=LY;
 if(LY!='1'&&!FR){document.body.classList.add('multi');mkGrid()}else{tb();chips();hd();size();if(FR&&+PID>1)setTimeout(()=>load(),(+PID-1)*350);else load();if(SRC.value=='Deriv')setTimeout(loadMk,FR?4000:2000);sgBoot()}
@@ -2299,7 +2335,7 @@ function onChange(sg,b4){const d=sg.pd,nm=sg.mn+' '+(sg.side>0?'BUY':'SELL');
  else if(sg.stage>+b4.split(':')[1]&&sg.st=='open'){notify('🎯 '+nm+': TP'+sg.stage+' hit at '+fx(sg.tps[sg.stage-1].p,d)+(sg.stage==1?'. Close ~'+Math.round(sg.tps[0].frac*100)+'% and move the stop to breakeven '+fx(sg.fp,d):'. Stop now at TP1'))}
  else if(sg.st=='closed'){const R=sg.R-SXS.cost;sg.res.R=R;SX.ledger.push({id:sg.id0,sym:sg.sym,t0:sg.t,t1:Math.floor(Date.now()/1000),R,w:sg.res.w,g:sg.grade});notify((R>0?'✅ ':R<-.2?'❌ ':'➖ ')+nm+' · '+sg.res.w+' · '+(R>=0?'+':'')+R.toFixed(2)+'R')}
  else if(sg.st=='cancelled'||sg.st=='expired'){toast('⏹ '+nm+': '+sg.why)}}
-function conn(F){if(!F.alive||!SX.on)return;const w=F.ws=new WebSocket(EP[(EI+F.fail)%EP.length][1]);F.status='connecting';
+function conn(F){if(!F.alive||!SX.on)return;const w=F.ws=new DSock();F.status='connecting';
  w.onopen=()=>{F.fail=0;F.tfs.forEach(tf=>{const id=++F.rid;F.req[id]={tf};w.send(JSON.stringify({ticks_history:F.sym,adjust_start_time:1,count:1000,end:'latest',style:'candles',granularity:tf,subscribe:1,req_id:id}))})};
  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}const er=m.error||(m.errors&&m.errors[0]);
   if(er){F.status='error: '+(er.message||er.code);const rq=F.req[m.req_id];if(rq&&!rq.retry){rq.retry=1;const id=++F.rid;F.req[id]=rq;w.send(JSON.stringify({ticks_history:F.sym,count:500,end:'latest',style:'candles',granularity:rq.tf,subscribe:1,req_id:id}))}UI();return}
