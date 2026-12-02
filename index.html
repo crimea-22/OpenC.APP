@@ -17,8 +17,9 @@ L('icon',I192);L('apple-touch-icon',IA);
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="OpenChart">
 <script>try{document.documentElement.dataset.theme=localStorage.ocm=='light'?'light':'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
+<link rel="preconnect" href="https://api.derivws.com"><link rel="preconnect" href="https://api.binance.com"><link rel="preconnect" href="https://stream.binance.com:9443">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"></noscript>
 <title>OpenChart Pro – live markets, every indicator</title>
 <style>
 :root{--bg:#000;--p:#0a0a0a;--l:#1c1c1c;--t:#ececec;--m:#8c8c8c;--a:#ffb938;--u:#1fd1a5;--d:#ff4d6d;--h1:#0c0c0c;--h2:#000;--sb:#000;--ib:#0a0a0a;--chip:#0a0a0acc;--ff:'IBM Plex Sans','Trebuchet MS',-apple-system,BlinkMacSystemFont,Roboto,'Segoe UI',system-ui,sans-serif;color-scheme:dark}
@@ -909,6 +910,7 @@ Binance:{'Crypto (USDT)':mkl('BTCUSDT=Bitcoin;ETHUSDT=Ethereum;BNBUSDT=BNB;SOLUS
 Demo:{'Simulated':mkl('DEMO=Demo Market')}};
 const PAL=['#4d7cff','#ffb938','#e91e63','#00bcd4','#ffeb3b','#9c27b0'];
 let DM=0,ER='',D=[],ws,tm,pi,ld=0,tf=60,ct=0,W=0,Hh=0,dpr=1,r=0,bw=8,cx=null,cy=null,pn=[],dr=[],tool=null,tmp=null,pc=0,vc=null,yl=null,yh=null,again=1,pd=2,sy='R_100',sn='Volatility 100 Index',grp=null;
+let cd=0,cT=0,DK='',RB=0,BWI=0;const CC=new Map();
 let act=[{k:'ema',p:[20]},{k:'rsi',p:[14]},{k:'bot',p:[]}];
 try{const s=JSON.parse(localStorage[K('oc')]);if(Array.isArray(s)&&s.length&&s.every(a=>IND[a.k]))act=s}catch(e){}
 let hs=0;try{const s=JSON.parse(localStorage[K('ocp')]);if(MK[s.s]){SRC.value=s.s;sy=s.y;sn=s.n;tf=s.t;ct=s.c;hs=1}}catch(e){}
@@ -1075,47 +1077,97 @@ $('gv').onclick=()=>{sgOn=!sgOn;sgUI();again=1};
 $('gw').onclick=()=>{sgU=$('gu').value.trim()||sgU;sgC=sgC?0:1;svg();sgConn();sgUI();if(!sgC)$('gz').textContent='Stopped'};
 
 /* ---------- data ---------- */
-function setD(a,keep){if(RP.on)return;D=a;pd=Math.min(8,Math.max(2,...a.slice(-30).map(x=>(String(x.c).split('.')[1]||'').length)));if(!keep||!r)fit();calc();draw()}
-function fit(){r=D.length+8;bw=Math.max(4,Math.min(12,(W-AX)/100))||8;yl=null;YM=0;calc();again=1}
-function upd(k){if(RP.on)return;chkAl(k.c);ptLive(k);const l=D[D.length-1],nw=!l||k.t>l.t;if(l&&l.t==k.t)D[D.length-1]=k;else if(nw){if(r>=D.length-1)r++;D.push(k)}calc();again=1;if(nw&&l)botFlip()}
+function setD(a,keep){if(RP.on)return;const was=D.length;D=a;DK=ck();RB=0;pd=Math.min(8,Math.max(2,...a.slice(-30).map(x=>(String(x.c).split('.')[1]||'').length)));if(!keep||!r||!was)fit(1);calc();cd=0;draw()}
+function fit(nc){r=D.length+8;bw=Math.max(4,Math.min(12,(W-AX)/100))||8;yl=null;YM=0;if(!nc)calc();again=1}
+function upd(k){if(RP.on)return;chkAl(k.c);ptLive(k);const l=D[D.length-1],nw=!l||k.t>l.t;if(l&&l.t==k.t)D[D.length-1]=k;else if(nw){if(r>=D.length-1)r++;D.push(k)}if(nw){cd=0;calc()}else cd=1;again=1;if(nw&&l)botFlip()}
 function fail(){S('Offline – demo data','off');SRC.value='Demo';sy='DEMO';sn='Demo Market';hd();load()}
 function demo(){pd=2;let p=1000,vo=8e-4;const step=()=>{vo=Math.max(2e-4,Math.min(3e-3,vo*.97+.03*8e-4+Math.abs(rnd())*1e-4));p*=1+rnd()*vo;return p},al=()=>Math.floor(Date.now()/1000/tf)*tf;
  let t=al()-599*tf;const a=[];for(let i=0;i<600;i++){const o=p;let h=o,l=o;for(let j=0;j<30;j++){step();h=Math.max(h,p);l=Math.min(l,p)}a.push({t,o,h,l,c:p,v:300+Math.random()*700|0});t+=tf}
  setD(a);S('DEMO feed','live');
  tm=setInterval(()=>{const x=D[D.length-1],q=step(),nt=al();if(nt>x.t)upd({t:nt,o:x.c,h:Math.max(x.c,q),l:Math.min(x.c,q),c:q,v:1});else upd({...x,c:q,h:Math.max(x.h,q),l:Math.min(x.l,q),v:x.v+(Math.random()*9|0)})},350)}
-function load(keep){if(RP.on&&!keep)rpEnd();if(!keep)BT.tr=[];
- if(ws){ws.onmessage=ws.onerror=ws.onclose=null;try{ws.close()}catch(e){}ws=null}clearInterval(tm);clearInterval(pi);
- const id=++ld;if(!keep){DM=0;ER='';D=[];dr=DR[sy]||(DR[sy]=[]);tmp=null;vc=null;yl=null;YM=0}S('Connecting…','');draw();
- if(SRC.value=='Demo')return demo();
- const rc=()=>{if(id!=ld)return;S(D.length?'Reconnecting…':(ER||'Can’t reach the feed – retrying…'),'off');setTimeout(()=>id==ld&&load(1),D.length?2000:4000)};
- if(SRC.value=='Binance'){const iv=TFS.find(x=>x[1]==tf)[0];
-  fetch('https://api.binance.com/api/v3/klines?symbol='+sy.toUpperCase()+'&interval='+iv+'&limit=1000').then(a=>a.json()).then(a=>{
-   if(id!=ld)return;if(!Array.isArray(a)||!a.length)throw 0;
-   setD(a.map(k=>({t:k[0]/1000,o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]})),keep);S('LIVE','live');
-   const w=ws=new WebSocket('wss://stream.binance.com:9443/ws/'+sy.toLowerCase()+'@kline_'+iv);
-   w.onmessage=e=>{const k=JSON.parse(e.data).k;if(k)upd({t:k.t/1000,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v})};w.onclose=rc}).catch(rc)
- }else{
-  const ep=EP[EI],q=[{ticks_history:sy,adjust_start_time:1,count:1000,end:'latest',style:'candles',granularity:tf,subscribe:1},
-   {ticks_history:sy,count:1000,end:'latest',style:'candles',granularity:tf,subscribe:1},
-   {ticks_history:sy,count:5000,end:'latest',style:'ticks',subscribe:1}][DM];
-  let got=0,heard=0,op=0,last=Date.now();const w=ws=new WebSocket(ep[1]);lg('connect '+ep[0]+' mode '+DM+' '+sy+' '+tf+'s');
-  const hint=()=>FA>=EP.length&&location.protocol=='file:'?' – this file is opened from disk (null origin); host it (GitHub Pages) or serve it on localhost':'';
-  const again2=(msg,nextEp)=>{if(id!=ld||got)return;FA++;if(nextEp){EI=(EI+1)%EP.length;DM=0}ER='Deriv: '+msg+' ('+ep[0]+') – trying '+EP[EI][0]+(nextEp||DM?'':'')+hint();lg(ER);S(ER,'');try{w.onmessage=w.onerror=w.onclose=null;w.close()}catch(e){}clearInterval(pi);setTimeout(()=>id==ld&&load(1),FA>EP.length*3?6000:500)};
-  const rot=m=>again2(m,1),bad=m=>{if(DM<2){DM++;again2(m,0)}else again2(m,1)};
-  const ok=()=>{if(!got){got=1;FA=0;ER='';try{localStorage.oce=EI}catch(e){}lg('LIVE via '+ep[0]+' mode '+DM)}S('LIVE · '+ep[0],'live')};
-  setTimeout(()=>{if(id==ld&&!got)heard?bad('no chart data returned'):rot('no response in 8s')},8000);
-  w.onopen=()=>{op=1;w.send(JSON.stringify(q));pi=setInterval(()=>{if(w.readyState!=1)return;if(got&&Date.now()-last>45000){lg('stale socket, reconnecting');try{w.close()}catch(e){}return}w.send('{"ping":1}')},20000)};
-  w.onerror=()=>{};
-  const tk=(t,p)=>{const b=Math.floor(t/tf)*tf,x=D[D.length-1];if(x&&x.t==b)upd({...x,c:p,h:Math.max(x.h,p),l:Math.min(x.l,p)});else upd({t:b,o:p,h:p,l:p,c:p,v:0})};
-  const pip=m=>{if(m.pip_size>0)pd=Math.min(8,Math.max(0,Math.round(-Math.log10(m.pip_size))))};
-  w.onmessage=e=>{last=Date.now();heard=1;let m;try{m=JSON.parse(e.data)}catch(x){return}
-   const er=m.error||(m.errors&&m.errors[0]);if(er){const t=er.message||er.code||'request rejected';if(!got)bad(t);else{lg('error '+t);S('Deriv: '+t,'off')}return}
+/* ---------- connection layer ----------
+   - one shared Deriv socket that is reused when you switch market / timeframe (no new handshake)
+   - endpoints are raced in parallel instead of tried one after another with long timeouts
+   - last candles of every market/timeframe are cached, so a switch paints instantly and refreshes in the background
+   - Binance: history (2 hosts raced) and live stream open in parallel, stream has host failover + stale detection */
+const kill=x=>{if(!x)return;x.onopen=x.onmessage=x.onerror=x.onclose=null;try{x.close()}catch(e){}};
+const rdel=()=>Math.min(250*Math.pow(2,RB++),5000);
+const ck=()=>SRC.value+'|'+sy+'|'+tf;
+const BR=['https://api.binance.com','https://data-api.binance.vision'],BWS=['wss://stream.binance.com:9443','wss://data-stream.binance.vision','wss://stream.binance.com:443'];
+function dvOpen(id,done){
+ const n=EP.length,ss=[];let fin=0,k=0,fails=0,timer=0,all=0;
+ const stop=()=>{fin=1;clearTimeout(timer);clearTimeout(all)};
+ const check=()=>{if(fin)return;if(id!=ld){stop();ss.forEach(s=>kill(s.w));return}if(fails>=n){stop();done(null)}else if(k<n)next()};
+ const next=()=>{clearTimeout(timer);if(fin||k>=n)return;if(id!=ld){check();return}
+  const i=(EI+k++)%n;let w;try{w=new WebSocket(EP[i][1])}catch(e){fails++;check();return}
+  ss.push({w,i});w.onerror=()=>{};
+  w.onopen=()=>{if(fin||id!=ld){kill(w);check();return}stop();ss.forEach(s=>{if(s.w!==w)kill(s.w)});done(w,i)};
+  w.onclose=()=>{if(fin)return;fails++;check()};
+  timer=setTimeout(next,1200)};
+ all=setTimeout(()=>{if(fin)return;stop();ss.forEach(s=>kill(s.w));done(null)},9000);next()}
+function dvLoad(id,keep,reused){
+ const SY=sy,TF=tf,hint=()=>FA>=EP.length&&location.protocol=='file:'?' – this file is opened from disk (null origin); host it (GitHub Pages) or serve it on localhost':'';
+ let w=null,got=0,heard=0,to=0;
+ const Q=()=>[{ticks_history:SY,adjust_start_time:1,count:1000,end:'latest',style:'candles',granularity:TF,subscribe:1,req_id:id},
+  {ticks_history:SY,count:1000,end:'latest',style:'candles',granularity:TF,subscribe:1,req_id:id},
+  {ticks_history:SY,count:5000,end:'latest',style:'ticks',subscribe:1,req_id:id}][DM];
+ const rc=()=>{if(id!=ld)return;S(D.length?'Reconnecting…':(ER||'Can’t reach the feed – retrying…'),'off');setTimeout(()=>id==ld&&load(1),rdel())};
+ const rotate=msg=>{if(id!=ld||got)return;const was=EP[EI][0];FA++;EI=(EI+1)%EP.length;DM=0;ER='Deriv: '+msg+' ('+was+') – trying '+EP[EI][0]+hint();lg(ER);S(ER,'');clearTimeout(to);kill(w);if(ws===w)ws=null;setTimeout(()=>id==ld&&load(1),FA>EP.length*3?6000:300)};
+ const send=()=>{try{w.send(JSON.stringify(Q()))}catch(e){}arm()};
+ const modeFail=msg=>{if(id!=ld||got)return;if(DM<2){DM++;lg('mode '+DM+': '+msg);try{w.send('{"forget_all":["candles","ticks"]}')}catch(e){}send()}else rotate(msg)};
+ const arm=()=>{clearTimeout(to);to=setTimeout(()=>{if(id!=ld||got)return;
+  if(reused){reused=0;lg('shared socket silent – reconnecting');kill(w);if(ws===w)ws=null;load(1);return}
+  heard?modeFail('no chart data returned'):rotate('no response in 6s')},reused?3500:6000)};
+ const ok=()=>{if(!got){got=1;FA=0;RB=0;ER='';w.__ok=1;w.__dm=DM;clearTimeout(to);try{localStorage.oce=EI}catch(e){}lg('LIVE via '+EP[EI][0]+' mode '+DM)}S('LIVE · '+EP[EI][0]+(DM==2?' (candles built from ticks)':''),'live')};
+ const mine=m=>{if(m.req_id!=null)return m.req_id==id;const e=m.echo_req||{};
+  if(m.ohlc)return m.ohlc.symbol==SY&&(!m.ohlc.granularity||+m.ohlc.granularity==TF);
+  if(m.tick)return m.tick.symbol==SY;
+  if(e.ticks_history)return e.ticks_history==SY&&(e.style=='ticks'||+e.granularity==TF);return true};
+ const tk=(t,p)=>{const b=Math.floor(t/TF)*TF,x=D[D.length-1];if(x&&x.t==b)upd({...x,c:p,h:Math.max(x.h,p),l:Math.min(x.l,p)});else upd({t:b,o:p,h:p,l:p,c:p,v:0})};
+ const pip=m=>{if(m.pip_size>0)pd=Math.min(8,Math.max(0,Math.round(-Math.log10(m.pip_size))))};
+ const bind=()=>{w.__last=Date.now();w.onerror=()=>{};
+  clearInterval(pi);pi=setInterval(()=>{if(w.readyState!=1)return;if(got&&Date.now()-w.__last>45000){lg('stale socket, reconnecting');try{w.close()}catch(e){}return}try{w.send('{"ping":1}')}catch(e){}},20000);
+  w.onmessage=e=>{w.__last=Date.now();let m;try{m=JSON.parse(e.data)}catch(x){return}
+   if(m.msg_type=='ping'||(m.echo_req&&(m.echo_req.forget_all||m.echo_req.ping)))return;if(!mine(m))return;heard=1;
+   const er=m.error||(m.errors&&m.errors[0]);if(er){const t=er.message||er.code||'request rejected';if(!got)modeFail(t);else{lg('error '+t);S('Deriv: '+t,'off')}return}
    if(m.candles){ok();setD(m.candles.map(k=>({t:+k.epoch,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:0})),keep);pip(m)}
    else if(m.ohlc){const k=m.ohlc;ok();upd({t:+k.open_time,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:0})}
-   else if(m.history&&m.history.prices){const a=[],T=m.history.times,P=m.history.prices;for(let i=0;i<P.length;i++){const b=Math.floor(T[i]/tf)*tf,p=+P[i],x=a[a.length-1];if(x&&x.t==b){x.c=p;x.h=Math.max(x.h,p);x.l=Math.min(x.l,p)}else a.push({t:b,o:p,h:p,l:p,c:p,v:0})}
-    if(a.length){ok();setD(a,keep);pip(m);S('LIVE · '+ep[0]+' (candles built from ticks)','live')}}
-   else if(m.tick){ok();tk(+m.tick.epoch,+m.tick.quote);S('LIVE · '+ep[0]+' (candles built from ticks)','live')}};
-  w.onclose=()=>{if(id!=ld)return;if(!got)op?bad('connection closed'):rot('could not connect');else{DM=0;lg('socket closed, reconnecting');rc()}}}}
+   else if(m.history&&m.history.prices){const a=[],T=m.history.times,P=m.history.prices;for(let i=0;i<P.length;i++){const b=Math.floor(T[i]/TF)*TF,p=+P[i],x=a[a.length-1];if(x&&x.t==b){x.c=p;x.h=Math.max(x.h,p);x.l=Math.min(x.l,p)}else a.push({t:b,o:p,h:p,l:p,c:p,v:0})}
+    if(a.length){ok();setD(a,keep);pip(m)}}
+   else if(m.tick){ok();tk(+m.tick.epoch,+m.tick.quote)}};
+  w.onclose=()=>{if(id!=ld)return;clearTimeout(to);if(ws===w)ws=null;
+   if(!got){if(DM<2){DM++;lg('connection closed, trying mode '+DM);setTimeout(()=>id==ld&&load(1),200)}else rotate('connection closed')}
+   else{lg('socket closed, reconnecting');rc()}}};
+ if(reused){w=ws;try{w.send('{"forget_all":["candles","ticks"]}')}catch(e){kill(w);ws=null;return dvLoad(id,keep,0)}bind();send();lg('switch '+SY+' '+TF+'s on shared socket')}
+ else{lg('connect '+EP[EI][0]+' (racing '+EP.length+' endpoints) '+SY+' '+TF+'s');
+  dvOpen(id,(s,i)=>{if(id!=ld){kill(s);return}
+   if(!s){FA++;ER='Deriv: could not connect to any endpoint'+hint();lg(ER);S(ER,'off');setTimeout(()=>id==ld&&load(1),Math.min(1000*FA,6000));return}
+   EI=i;w=ws=s;w.__dv=1;w.__ep=i;bind();send()})}}
+function bnLoad(id,keep){
+ const iv=TFS.find(x=>x[1]==tf)[0],SY=sy.toUpperCase(),sl=sy.toLowerCase(),buf=[];let ready=0,tries=0;
+ const rc=()=>{if(id!=ld)return;S(D.length?'Reconnecting…':'Binance unreachable – retrying…','off');setTimeout(()=>id==ld&&load(1),rdel())};
+ const mk=k=>({t:k.t/1000,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v});
+ const openWs=()=>{if(id!=ld)return;const w=ws=new WebSocket(BWS[BWI%BWS.length]+'/ws/'+sl+'@kline_'+iv);let op=0;w.__last=Date.now();
+  const to=setTimeout(()=>{if(!op)try{w.close()}catch(e){}},4500);
+  w.onopen=()=>{op=1;clearTimeout(to);w.__last=Date.now()};w.onerror=()=>{};
+  w.onmessage=e=>{w.__last=Date.now();let k;try{k=JSON.parse(e.data).k}catch(x){return}if(!k)return;const c=mk(k);if(ready)upd(c);else buf.push(c)};
+  w.onclose=()=>{clearTimeout(to);if(id!=ld)return;if(!op&&++tries<BWS.length*2){BWI++;setTimeout(openWs,120);return}rc()}};
+ openWs();
+ clearInterval(pi);pi=setInterval(()=>{const w=ws;if(w&&w.readyState==1&&Date.now()-w.__last>60000){lg('stale Binance stream');try{w.close()}catch(e){}}},10000);
+ const cs=[],one=(h,d)=>new Promise((res,rej)=>{const t0=setTimeout(()=>{const c=new AbortController();cs.push(c);const t=setTimeout(()=>c.abort(),7000);
+  fetch(h+'/api/v3/klines?symbol='+SY+'&interval='+iv+'&limit=1000',{signal:c.signal}).then(r=>r.ok?r.json():Promise.reject(0)).then(a=>Array.isArray(a)&&a.length?res(a):rej(0),rej).finally(()=>clearTimeout(t))},d);cs.push({abort:()=>clearTimeout(t0)})});
+ Promise.any(BR.map((h,i)=>one(h,i*700))).finally(()=>cs.forEach(c=>{try{c.abort()}catch(e){}})).then(a=>{if(id!=ld)return;
+  setD(a.map(k=>({t:k[0]/1000,o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]})),keep);ready=1;RB=0;FA=0;S('LIVE · Binance','live');buf.forEach(upd);buf.length=0},()=>{if(id==ld)rc()})}
+function load(keep){if(RP.on&&!keep)rpEnd();if(!keep)BT.tr=[];
+ const k0=keep,prev=ws;ws=null;clearInterval(tm);clearInterval(pi);const id=++ld;
+ if(!keep){if(D.length&&DK&&!RP.on&&DK.indexOf('Demo|')!=0){CC.set(DK,{d:D,pd,t:Date.now()});if(CC.size>14)CC.delete(CC.keys().next().value)}
+  DM=0;ER='';D=[];DK='';dr=DR[sy]||(DR[sy]=[]);tmp=null;vc=null;yl=null;YM=0;
+  const key=ck(),h=SRC.value!='Demo'&&CC.get(key);if(h&&Date.now()-h.t<36e5){CC.delete(key);D=h.d.slice();pd=h.pd;DK=key;keep=1;fit()}}
+ const reuse=!k0&&SRC.value=='Deriv'&&prev&&prev.__dv&&prev.__ok&&prev.readyState==1&&prev.__ep==EI&&Date.now()-(prev.__last||0)<45000;
+ if(prev){if(reuse){prev.onmessage=prev.onerror=prev.onclose=null;ws=prev;DM=prev.__dm||0}else kill(prev)}
+ S(D.length?'Updating…':'Connecting…','');draw();
+ if(SRC.value=='Demo')return demo();
+ if(SRC.value=='Binance')bnLoad(id,keep);else dvLoad(id,keep,reuse)}
 function loadMk(){if(MK.dl)return;MK.dl=1;let i=EI,n=0;const go=()=>{if(n++>=EP.length){MK.dl=0;return}const w=new WebSocket(EP[i%EP.length][1]);i++;let ok=0;const t=setTimeout(()=>{if(!ok)try{w.close()}catch(e){}},8000);
  w.onopen=()=>w.send('{"active_symbols":"brief"}');
  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
@@ -1207,7 +1259,7 @@ function draw(){
  const k=Math.min(E,Math.round(86400/tf)),ch=E?v/D[E-k].c-1:0;$('pp').textContent=fp(v);$('pc').textContent=(ch>=0?'+':'')+(ch*100).toFixed(2)+'%';$('pc').style.color=ch>=0?UPc:DNc;
 }
 /* eased price, smooth y-axis and the 1-second countdown share one frame loop */
-let ls=0;(function loop(){if(D.length){const t=D[D.length-1].c;if(vc==null)vc=t;const d=t-vc;if(d){vc+=d*.2;if(Math.abs(t-vc)<Math.abs(t)*1e-7)vc=t;again=1}}
+let ls=0;(function loop(){if(cd){const n=performance.now();if(n-cT>70){cd=0;cT=n;calc();again=1}}if(D.length){const t=D[D.length-1].c;if(vc==null)vc=t;const d=t-vc;if(d){vc+=d*.2;if(Math.abs(t-vc)<Math.abs(t)*1e-7)vc=t;again=1}}
  const s=Math.floor(Date.now()/1000);if(s!=ls){ls=s;again=1}if(again){again=0;draw()}requestAnimationFrame(loop)})();
 /* ---------- indicator settings (RSI) ---------- */
 let SI=-1;const SCH=[['h','Inputs'],['p0','Length','n',1,500],['src','Source','s',[['c','Close'],['o','Open'],['h','High'],['l','Low'],['hl2','HL2'],['hlc3','HLC3'],['ohlc4','OHLC4']]],
@@ -1673,7 +1725,7 @@ $('sgb').addEventListener('input',e=>{const el=e.target,a=el.dataset.a;
  else if(el.dataset.f){const f=el.dataset.f,c=HZ.cfg[el.dataset.k]=HZ.cfg[el.dataset.k]||{};if(el.type=='checkbox')c[f]=el.checked?1:0;else{const v=+el.value;if(v!==v||el.value==='')return;c[f]=f=='minConf'?Math.round(v):v}hzSave()}});
 $('sgm').addEventListener('click',e=>{if(e.target.id=='sgm'){HZ.shown=0;sm('sgm',0)}});
 $('sgo').onclick=openHZ;
-if(HZ.master)setTimeout(hzSync,0);
+if(HZ.master)setTimeout(hzSync,2500);
 
 /* ---------- pointer: pan, pinch-zoom, wheel, drawing ---------- */
 const ps=new Map,pt=(x,y)=>{const m=pn[0];let t=tOf(r-(W-AX-x)/bw),p=m.hi-(y-m.y0)/m.h*(m.hi-m.lo);
@@ -1722,10 +1774,10 @@ $('zA').onclick=()=>{YM=0;yl=null;again=1;szUI()};$('zf').onclick=()=>{if(D.leng
 $('zs').onclick=()=>{const f=document.body.classList.toggle('fs');$('zs').className=f?'on':''};
 $('zt').onclick=()=>$('zc').classList.toggle('c');if(innerWidth<600)$('zc').classList.add('c');
 new ResizeObserver(size).observe($('wrap'));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SRC.value!='Demo'&&(!ws||ws.readyState>1)&&D.length)load(1)});addEventListener('online',()=>{if(SRC.value!='Demo')load(1)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SRC.value!='Demo'&&D.length&&(!ws||ws.readyState>1||Date.now()-(ws.__last||0)>25000))load(1)});addEventListener('online',()=>{if(SRC.value!='Demo'){RB=0;load(1)}});addEventListener('offline',()=>{if(SRC.value!='Demo')S('Offline – waiting for network…','off')});
 let m0='dark';try{m0=localStorage.ocm||'dark'}catch(e){}theme(m0,1);try{document.fonts&&document.fonts.ready.then(()=>{again=1})}catch(e){}
 /*BOOT*/if(FR)document.body.classList.add('fr');$('lay').value=LY;
-if(LY!='1'&&!FR){document.body.classList.add('multi');mkGrid()}else{tb();chips();hd();size();load();if(SRC.value=='Deriv')loadMk();sgBoot()}
+if(LY!='1'&&!FR){document.body.classList.add('multi');mkGrid()}else{tb();chips();hd();size();if(FR&&+PID>1)setTimeout(()=>load(),(+PID-1)*350);else load();if(SRC.value=='Deriv')setTimeout(loadMk,FR?4000:2000);sgBoot()}
 if(!FR&&ACC){$('aa').value=ACC.a;$('at').value=ACC.t;acIn(ACC.id)}
 </script>
 <script>
@@ -2415,7 +2467,7 @@ $$('sxm').addEventListener('click',e=>{if(e.target.id=='sxm'){SX.shown=0;sm('sxm
  try{const o=cpItems;cpItems=function(){const it=o();it.unshift({t:'Sentinel: institutional strategy engine',h:'Panels',f:()=>openSX()},{t:'Sentinel: analyze this chart now',h:'Panels',f:()=>openSX('cht')},{t:'Sentinel: skipped setups',h:'Panels',f:()=>openSX('skp')});return it}}catch(e){}})();
 window.Sentinel={_t:{initTrack,stepSig,trackFeed,FD,consider,onChange},open:openSX,render,state:SX,settings:SXS,analyze,stratsFor,evalStrat,prep,backtest,agg};
 setInterval(chipUI,2000);chipUI();
-if(SX.on)setTimeout(feedSync,1500);
+if(SX.on)setTimeout(feedSync,3500);
 })();
 
 </script></body></html>
