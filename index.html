@@ -1280,7 +1280,7 @@ function gsRun(d,o){const n=d.length,tr=[],bad=[],H=d.map(x=>x.h),L=d.map(x=>x.l
   if(brk&&sw[brk+1]&&!pos){const s=brk,z=sw[s+1];let disp=0,fvg=null,ob=null,leg=s>0?b.h:b.l;
    for(let j=Math.max(z.i,2);j<=i;j++){const c=d[j];leg=s>0?Math.max(leg,c.h):Math.min(leg,c.l);if((c.c-c.o)*s>atr){disp=1;for(let m=j-1;m>=Math.max(0,j-8);m--)if((d[m].c-d[m].o)*s<0){ob=[d[m].l,d[m].h];break}}
     const g=d[j-2];if(s>0?c.l>g.h:c.h<g.l)fvg=s>0?[g.h,c.l]:[c.h,g.l]}
-   const zn=fvg||ob;if(disp&&zn){pend={s,i,ext:z.ext,leg,zn,fvg,ob,x:z.x,choch};sw[s+1]=0}}
+   const zn=fvg||ob;if(disp&&zn){pend={s,i,pre:Math.min(100,(z.x?20:14)+(choch?20:14)+12+(fvg?10:0)),ext:z.ext,leg,zn,fvg,ob,x:z.x,choch};sw[s+1]=0}}
   /* developing setup -> confirmed entry on a retrace that rejects the zone */
   if(pend&&!pos&&i>pend.i){const q=pend,s=q.s,edge=s>0?q.zn[1]:q.zn[0],touch=s>0?b.l<=edge:b.h>=edge;
    if((b.c-q.ext)*s<=0||i-q.i>10){bad.push({i,p:edge,s,why:i-q.i>10?'expired':'invalidated'});pend=null}
@@ -1289,42 +1289,46 @@ function gsRun(d,o){const n=d.length,tr=[],bad=[],H=d.map(x=>x.h),L=d.map(x=>x.l
     let er=0;if(i>30){let path=0;for(let j=i-29;j<=i;j++)path+=Math.abs(d[j].c-d[j-1].c);er=Math.abs(b.c-d[i-30].c)/(path||1)}
     const eq=(q.leg+q.ext)/2,disc=(eq-e)*s>0,ote=ret>=.62&&ret<=.79,prior=d.slice(Math.max(q.i,i-3),i),idm=prior.length>1&&(s>0?b.l<Math.min(...prior.map(y=>y.l)):b.h>Math.max(...prior.map(y=>y.h)));
     const F=[[q.x?'External liquidity sweep':'Internal liquidity sweep',q.x?20:14],[q.choch?'CHoCH':'BOS',q.choch?20:14],['Displacement',12],q.fvg&&['FVG retest',10],q.ob&&(s>0?b.l<=q.ob[1]:b.h>=q.ob[0])&&['Order block tap',8],ote?['OTE zone',12]:disc&&['Discount/premium',8],htf[0].t==s&&['HTF1 aligned',9],htf[1].t==s&&['HTF2 aligned',9],idm&&['Inducement taken',5]].filter(Boolean);
-    const score=Math.min(100,F.reduce((a,f)=>a+f[1],0)),stars=score>=85?5:score>=72?4:score>=60?3:2;
+    const score=Math.min(100,F.reduce((a,f)=>a+f[1],0)),stars=score>=85?5:score>=72?4:score>=60?3:score>=45?2:1;
     const chop=er<.12||atr>3*aL||atr<.5*aL,late=(b.c-edge)*s>atr,opp=htf[0].t==-s&&htf[1].t==-s;
-    if(!chop&&!late&&!opp&&stars>=o.stars&&risk>=2*o.spread&&risk<=3.5*atr&&rr>=1)pos={s,i,t:b.t,e,sl,sl0:sl,tp:e+s*risk*rr,rr,risk,score,stars,F:F.map(f=>f[0]),mfe:0};
+    if(!chop&&!late&&!opp&&stars>=o.stars&&risk>=2*o.spread&&risk<=3.5*atr&&rr>=1)pos={s,i,t:b.t,e,sl,sl0:sl,tp:e+s*risk*rr,rr,risk,score,stars,type:q.x?'Liquidity grab':q.choch?'Reversal':'Continuation',F:F.map(f=>f[0]),mfe:0};
     else bad.push({i,p:edge,s,why:'filtered'});pend=null}}
   for(const[key,k]of[['i',2],['x',6]]){const h=piv(i,k,H,(a,c)=>a>=c),l=piv(i,k,L,(a,c)=>a<=c);if(h)P[key].h=h;if(l)P[key].l=l}}
  return{trades:tr,pos,pend,bad}}
 function gsStats(t){let w=0,g=0,l=0,eq=0,pk=0,dd=0,h=0,rr=0;t.forEach(x=>{if(x.R>0){w++;g+=x.R}else l-=x.R;eq+=x.R;pk=Math.max(pk,eq);dd=Math.max(dd,pk-eq);h+=x.xt-x.t;rr+=x.rr});const n=t.length||1;
  return{n:t.length,win:+(100*w/n).toFixed(1),pf:+(g/(l||1)).toFixed(2),netR:+eq.toFixed(1),maxDD_R:+dd.toFixed(1),holdMin:Math.round(h/n/60),avgRR:+(rr/n).toFixed(2)}}
+const gsS=k=>'★'.repeat(k)+'☆'.repeat(5-k);
+function gsCal(t){const c={};t.forEach(x=>{const a=c[x.stars]=c[x.stars]||[0,0,0];a[0]++;a[1]+=x.R>0;a[2]+=x.R});return c}
+function gsP(c,k){const a=c&&c[k];if(!a)return'no past trades';const[n,w,R]=a;if(n<30)return`${w} of ${n} won: too few to estimate`;const p=w/n,z=1.96,m=(p+z*z/2/n)/(1+z*z/n),h=z*Math.sqrt(p*(1-p)/n+z*z/4/n/n)/(1+z*z/n);return`past win ${Math.round(100*p)}% (95% range ${Math.round(100*(m-h))}–${Math.round(100*(m+h))}%, n=${n}), avg ${(R/n).toFixed(2)}R`}
 const GS={on:0,res:null,key:'',o:{spread:.3,slip:.05,rr:1.5,stars:3,maxBars:15,stall:8},seen:0,last:''};
 (()=>{const b=document.createElement('button');b.textContent='⚡ Gold SMC';$('tfs').after(b);
  const p=document.createElement('div');p.style.cssText='display:none;position:absolute;left:8px;top:34px;z-index:5;max-width:230px;max-height:65%;overflow:auto;padding:8px;border:1px solid var(--l);border-radius:8px;background:var(--sb);font-size:11px';
- p.innerHTML='<div style="color:#e0a030"><b>Unproven: lost money in backtest. Paper trade only.</b></div><div id="gst"></div><details><summary>Settings and test</summary>'+Object.entries({spread:'Spread $',slip:'Slippage $',rr:'Target R',stars:'Min stars (3-5)',maxBars:'Max bars',stall:'Stall bars'}).map(([k,n])=>`<label style="display:flex;justify-content:space-between">${n}<input data-k="${k}" type="number" step="any" value="${GS.o[k]}" style="width:60px"></label>`).join('')+'<button id="gsb">Backtest loaded candles</button><div id="gsr"></div></details>';
+ p.innerHTML='<div style="color:#e0a030"><b>Unproven: lost money in backtest. Paper trade only.</b></div><div id="gst"></div><details><summary>Settings and test</summary>'+Object.entries({spread:'Spread $',slip:'Slippage $',rr:'Target R',stars:'Min stars (1-5)',maxBars:'Max bars',stall:'Stall bars'}).map(([k,n])=>`<label style="display:flex;justify-content:space-between">${n}<input data-k="${k}" type="number" step="any" value="${GS.o[k]}" style="width:60px"></label>`).join('')+'<button id="gsb">Backtest loaded candles</button><div id="gsr"></div></details>';
  $('wrap').appendChild(p);
- p.onchange=e=>{const k=e.target.dataset.k,v=+e.target.value;if(k&&v>=0){GS.o[k]=k=='stars'?Math.max(3,v):v;GS.key=''}};
+ p.onchange=e=>{const k=e.target.dataset.k,v=+e.target.value;if(k&&v>=0){GS.o[k]=k=='stars'?Math.min(5,Math.max(1,Math.round(v))):v;GS.key=''}};
  b.onclick=()=>{GS.on^=1;b.className=GS.on?'on':'';p.style.display=GS.on?'block':'none';GS.key='';GS.seen=0;if(GS.on&&!/XAU|PAXG/i.test(sy)){SRC.value='Deriv';sy='frxXAUUSD';sn='Gold/USD';tf=60;sp();tb();hd();load()}again=1};
- p.querySelector('#gsb').onclick=()=>{const s=gsStats(gsRun(D.slice(0,-1),{...GS.o,tf}).trades);$('gsr').textContent=`${D.length} candles · ${s.n} trades · win ${s.win}% · PF ${s.pf} · net ${s.netR}R · max DD ${s.maxDD_R}R · hold ${s.holdMin} min · avg RR ${s.avgRR}`};
+ p.querySelector('#gsb').onclick=()=>{const s=gsStats(gsRun(D.slice(0,-1),{...GS.o,tf}).trades);$('gsr').textContent=`${D.length} candles · ${s.n} trades · win ${s.win}% · PF ${s.pf} · net ${s.netR}R · max DD ${s.maxDD_R}R · hold ${s.holdMin} min · avg RR ${s.avgRR}`;const c=gsCal(gsRun(D.slice(0,-1),{...GS.o,tf,stars:1}).trades);$('gsr').innerHTML+=[5,4,3,2,1].map(k=>'<br>'+k+'★ '+gsP(c,k)).join('')};
  const d0=drawAll;drawAll=function(Y,X,pw,mh){d0(Y,X,pw,mh);if(GS.on&&GS.res)gsDraw(Y,X,pw)};
  setInterval(()=>{if(!GS.on||D.length<200)return;const msg=$('gst');
   if(!/XAU|PAXG/i.test(sy)||tf>300){GS.res=null;msg.textContent='Open gold (XAUUSD) on 1m or 5m.';return}
   const c=D[D.length-1],stale=Date.now()/1000-c.t>tf*2+30,key=[SRC.value,sy,tf,c.t,D[0].t].join();
-  if(key!=GS.key){GS.key=key;GS.res=gsRun(D.slice(-6000,-1),{...GS.o,tf});GS.res.d=D.slice(-6000,-1);again=1}
+  if(key!=GS.key){GS.key=key;GS.res=gsRun(D.slice(-6000,-1),{...GS.o,tf});GS.res.d=D.slice(-6000,-1);GS.cal=gsCal(gsRun(GS.res.d,{...GS.o,tf,stars:1}).trades);again=1}
   const R=GS.res,q=R.pos,f=v=>v.toFixed(2);let h;
   if(stale)h='⚠ Feed delayed or market closed. Do not act on signals.';
   else if(q){const s=q.s,hit=(c.c-q.sl)*s<=0?'STOP HIT: exit now':(c.c-q.tp)*s>=0?'TARGET HIT: take profit':(c.c-q.e)*s<-.6*q.risk?'⚠ Early exit warning':'Trade live';
-   h=`<b>${s>0?'🟢 BUY':'🔴 SELL'} ${'★'.repeat(q.stars)} ${q.score}%</b><br>Entry ${f(q.e)}<br>SL ${f(q.sl)} · TP ${f(q.tp)} · 1:${q.rr.toFixed(1)}<br>${q.F.join(' · ')}<br><b>${hit}</b>`;
+   h=`<b>${s>0?'🟢 BUY':'🔴 SELL'} ${gsS(q.stars)}</b><br>${q.type} · ${['Very weak','Weak','Moderate: caution','Strong','Exceptional'][q.stars-1]}<br>Confluence ${q.score}/100 (not a probability)<br>${gsP(GS.cal,q.stars)}<br>Entry ${f(q.e)}<br>SL ${f(q.sl)} · TP ${f(q.tp)} · 1:${q.rr.toFixed(1)}<br>${q.F.join(' · ')}<br><b>${hit}</b>`;
    const id=sy+tf+q.t+hit;if(id!=GS.last){GS.last=id;if(GS.seen)notify(`Gold ${s>0?'BUY':'SELL'} @ ${f(q.e)}: ${hit}`)}}
-  else if(R.pend)h=`◌ Developing ${R.pend.s>0?'buy':'sell'} setup: wait for rejection of ${f(R.pend.zn[0])}–${f(R.pend.zn[1])}`;
+  else if(R.pend)h=`◌ Developing ${R.pend.s>0?'buy':'sell'} setup (score so far ${R.pend.pre}): wait for rejection of ${f(R.pend.zn[0])}–${f(R.pend.zn[1])}`;
   else{const x=R.trades[R.trades.length-1];h='No trade. Waiting for sweep + structure break.'+(x?`<br>Last exit: ${x.why} ${f(x.R)}R`:'')}
   if(!stale)GS.seen=1;msg.innerHTML=h},500);
  function gsDraw(Y,X,pw){const R=GS.res,off=D.findIndex(x=>x.t==R.d[0].t);if(off<0)return;g.save();g.font='700 10px '+FF;g.textAlign='center';
   const txt=(i,p,t,c)=>{const x=X(i+off);if(x>0&&x<pw){g.fillStyle=c;g.fillText(t,x,Y(p))}};
-  R.trades.slice(-8).forEach(q=>{txt(q.i,q.e,(q.s>0?'▲':'▼')+q.stars+'★',q.s>0?TH.up:TH.dn);txt(q.xi,q.x,'✕ '+q.R.toFixed(1)+'R',TH.mu)});
+  const tag=(i,s,t,dash)=>{const x=X(i+off),b=R.d[i];if(!(x>0&&x<pw))return;const w=g.measureText(t).width+8,y=s>0?Y(b.l)+8:Y(b.h)-22,c=s>0?TH.up:TH.dn;g.fillStyle=TH.bg;g.fillRect(x-w/2,y,w,14);g.strokeStyle=c;g.setLineDash(dash?[3,2]:[]);g.strokeRect(x-w/2,y,w,14);g.fillStyle=c;g.fillText(t,x,y+10);g.setLineDash([])};
+  R.trades.slice(-8).forEach(q=>{tag(q.i,q.s,(q.s>0?'BUY ':'SELL ')+gsS(q.stars));txt(q.xi,q.x,'✕ '+q.R.toFixed(1)+'R',TH.mu)});
   R.bad.slice(-3).forEach(q=>txt(q.i,q.p,'⊘',TH.mu));
   const line=(p,c,t,dash)=>{const y=Y(p);g.strokeStyle=g.fillStyle=c;g.setLineDash(dash);g.beginPath();g.moveTo(pw*.55,y);g.lineTo(pw,y);g.stroke();g.textAlign='left';g.fillText(t+' '+p.toFixed(2),pw*.55,y-3)};
-  const q=R.pos;if(q){txt(q.i,q.e,(q.s>0?'▲ BUY ':'▼ SELL ')+q.stars+'★',q.s>0?TH.up:TH.dn);line(q.e,TH.mu,'Entry',[]);line(q.sl,TH.dn,'SL',[4,3]);line(q.tp,TH.up,'TP',[4,3])}
-  else if(R.pend){line(R.pend.zn[0],TH.mu,'Zone',[2,4]);line(R.pend.zn[1],TH.mu,'Zone',[2,4])}g.restore()}
+  const q=R.pos;if(q){tag(q.i,q.s,(q.s>0?'BUY ':'SELL ')+gsS(q.stars));line(q.e,TH.mu,'Entry',[]);line(q.sl,TH.dn,'SL',[4,3]);line(q.tp,TH.up,'TP',[4,3])}
+  else if(R.pend){tag(R.pend.i,R.pend.s,R.pend.s>0?'◌ buy forming':'◌ sell forming',1);line(R.pend.zn[0],TH.mu,'Zone',[2,4]);line(R.pend.zn[1],TH.mu,'Zone',[2,4])}g.restore()}
 })();
 </script>
 </body></html>
