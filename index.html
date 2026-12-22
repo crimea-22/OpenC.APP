@@ -1331,4 +1331,34 @@ const GS={on:0,res:null,key:'',o:{spread:.3,slip:.05,rr:1.5,stars:3,maxBars:15,s
   else if(R.pend){tag(R.pend.i,R.pend.s,R.pend.s>0?'◌ buy forming':'◌ sell forming',1);line(R.pend.zn[0],TH.mu,'Zone',[2,4]);line(R.pend.zn[1],TH.mu,'Zone',[2,4])}g.restore()}
 })();
 </script>
+<style>
+#tfbar{display:inline-flex;align-items:center;flex:none;padding:0 6px;border-left:1px solid var(--l);border-right:1px solid var(--l)}
+#tfs{gap:0}
+#tfs button,#tfm{background:none;border:0;border-radius:4px;height:28px;min-width:32px;padding:0 8px;color:var(--t);font-weight:500}
+#tfs button:hover,#tfm:hover,#tfp button:hover{background:var(--l)}
+#tfs button.on{background:none;color:var(--a);font-weight:700}
+#tfm{min-width:24px;padding:0 4px;color:var(--m)}
+#tfp{position:fixed;z-index:60;display:none;width:200px;max-height:70vh;overflow:auto;padding:6px 0;background:var(--p);border:1px solid var(--l);border-radius:8px;box-shadow:0 8px 28px #0007}
+#tfp h6{margin:0;padding:8px 14px 4px;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--m)}
+#tfp div{display:flex}
+#tfp button{border:0;border-radius:0;background:none;padding:8px 14px;text-align:left}
+#tfp button.t{flex:1}
+#tfp button.t.on{background:var(--a);color:#1a1200}
+#tfp button.s{color:var(--m)}#tfp button.s.f{color:var(--a)}
+</style>
+<script>
+(()=>{const box=document.getElementById('tfs'),bar=document.createElement('span'),m=document.createElement('button'),p=document.createElement('div');
+ bar.id='tfbar';box.before(bar);bar.append(box,m);m.id='tfm';m.textContent='⌄';m.title='All intervals';m.setAttribute('aria-label','All intervals');p.id='tfp';document.body.append(p);
+ let fav=['1m','5m','15m','1h','4h','1d'];try{fav=JSON.parse(localStorage.octf)||fav}catch(e){}
+ const lab=n=>n=='1d'?'D':n,full=n=>{const v=parseInt(n),u={m:'minute',h:'hour',d:'day'}[n.slice(-1)];return v+' '+u+(v>1?'s':'')};
+ function sync(){const small=innerWidth<=720;[...box.children].forEach((b,i)=>{const[n,s]=TFS[i];b.textContent=lab(n);b.title=full(n);b.style.display=s==tf||(!small&&fav.includes(n))?'':'none'})}
+ function menu(){p.innerHTML='';[['m','Minutes'],['h','Hours'],['d','Days']].forEach(([u,h])=>{p.insertAdjacentHTML('beforeend','<h6>'+h+'</h6>');TFS.forEach(([n,s],i)=>{if(!n.endsWith(u))return;const r=document.createElement('div'),a=document.createElement('button'),f=document.createElement('button');
+  a.className='t'+(s==tf?' on':'');a.textContent=full(n);a.onclick=()=>{close();box.children[i].click()};
+  f.className='s'+(fav.includes(n)?' f':'');f.textContent=fav.includes(n)?'★':'☆';f.title='Favourite';f.onclick=e=>{e.stopPropagation();fav=fav.includes(n)?fav.filter(x=>x!=n):[...fav,n];try{localStorage.octf=JSON.stringify(fav)}catch(x){}sync();menu()};
+  r.append(a,f);p.append(r)})})}
+ const close=()=>p.style.display='none';
+ m.onclick=e=>{e.stopPropagation();if(p.style.display=='block')return close();menu();const b=m.getBoundingClientRect();p.style.display='block';p.style.top=b.bottom+6+'px';p.style.left=Math.max(8,Math.min(innerWidth-208,b.right-200))+'px'};
+ addEventListener('pointerdown',e=>{if(!p.contains(e.target)&&e.target!=m)close()},true);addEventListener('keydown',e=>{if(e.key=='Escape')close()});addEventListener('resize',()=>{close();sync()});
+ new MutationObserver(sync).observe(box,{subtree:true,attributes:true,attributeFilter:['class']});sync()})();
+</script>
 </body></html>
