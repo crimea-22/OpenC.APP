@@ -436,6 +436,43 @@ Binance:{'Crypto (USDT)':mkl('BTCUSDT=Bitcoin;ETHUSDT=Ethereum;BNBUSDT=BNB;SOLUS
 Demo:{'Simulated':mkl('DEMO=Demo Market')}};
 const PAL=['#4d7cff','#ffb938','#e91e63','#00bcd4','#ffeb3b','#9c27b0'];
 let DM=0,ER='',D=[],ws,tm,pi,ld=0,tf=60,ct=0,W=0,Hh=0,dpr=1,r=0,bw=8,cx=null,cy=null,pn=[],dr=[],tool=null,tmp=null,pc=0,vc=null,yl=null,yh=null,again=1,pd=2,sy='R_100',sn='Volatility 100 Index',grp=null;
+/* ===== SMC Star Signals Pro: standalone engine, independent of Gold SMC. Closed candles only ===== */
+function ssRun(e,L){const n=e.length,S=[],B=[0,0,0,0,0,0];let atr=0,trend=0,H=null,Lw=null,sw={},ob={},last={},open=[];
+ for(let i=0;i<n;i++){const b=e[i],p=i?e[i-1]:b,r=Math.max(b.h-b.l,Math.abs(b.h-p.c),Math.abs(b.l-p.c));atr=i<14?(atr*i+r)/(i+1):(atr*13+r)/14;
+  /* follow earlier signals: stop first (conservative), then 2R */
+  open=open.filter(q=>{if((q.s>0?b.l<=q.sl:b.h>=q.sl)){q.end=i;q.res=0;if(q.mfe<1)q.inv=i;return 0}q.mfe=Math.max(q.mfe,((q.s>0?b.h:b.l)-q.e)*q.s/q.risk);if(q.mfe>=2){q.end=i;q.res=1;return 0}return i-q.i<100});
+  for(const s of[1,-1]){const piv=s>0?Lw:H,brkP=s>0?H:Lw;
+   const swept=piv&&!piv.swept&&(piv.p-(s>0?b.l:b.h))*s>0&&(b.c-piv.p)*s>0;if(swept){piv.swept=1;sw[s]={i,x:s>0?b.l:b.h}}
+   const brk=brkP&&!brkP.done&&(b.c-brkP.p)*s>0;let choch=0;if(brk){brkP.done=1;choch=trend!=s;trend=s;for(let j=i-1;j>i-12&&j>=0;j--)if((e[j].c-e[j].o)*s<0){ob[s]={i:j,lo:e[j].l,hi:e[j].h};break}}
+   const z=sw[s]&&i-sw[s].i<=8&&(b.c-sw[s].x)*s>0?sw[s]:null,grab=swept&&(b.c-b.o)*s>0&&(s>0?Math.min(b.o,b.c)-b.l:b.h-Math.max(b.o,b.c))>.5*(b.h-b.l);
+   if(i<30||!(brk||grab)||i-(last[s]??-9)<4)continue;
+   let disp=0,fvg=0,lo=1e300,hi=-1e300;for(let j=i-2;j<=i;j++){if((e[j].c-e[j].o)*s>atr)disp=1;if((s>0?e[j].l-e[j-2].h:e[j-2].l-e[j].h)>0)fvg=1}
+   for(let j=i-29;j<=i;j++){lo=Math.min(lo,e[j].l);hi=Math.max(hi,e[j].h)}
+   const o=ob[s],tap=o&&o.i<i-3&&e.slice(i-3,i+1).some(c=>c.l<=o.hi&&c.h>=o.lo),disc=((lo+hi)/2-(z?z.x:b.c))*s>0;
+   const F=[z&&['Sweep',22],brk&&[choch?'CHoCH':'BOS',choch?18:14],disp&&['Displacement',18],fvg&&['FVG',14],tap&&['OB',12],disc&&[s>0?'Discount':'Premium',14],trend==s&&!choch&&['Trend',10]].filter(Boolean),score=Math.min(100,F.reduce((a,f)=>a+f[1],0));
+   let x=s>0?b.l:b.h;for(let j=i-4;j<=i;j++)x=s>0?Math.min(x,e[j].l):Math.max(x,e[j].h);const sl=x-s*.2*atr,risk=(b.c-sl)*s;if(!(risk>0))continue;
+   const q={i,s,e:b.c,sl,risk,tp:b.c+2*s*risk,score,stars:score>=80?5:score>=65?4:score>=50?3:score>=35?2:1,F:F.map(f=>f[0]),mfe:0};last[s]=i;S.push(q);open.push(q)}
+  const c=i-L;if(c>=L){let h=1,l=1;for(let j=c-L;j<=i;j++){if(e[j].h>e[c].h)h=0;if(e[j].l<e[c].l)l=0}if(h)H={p:e[c].h};if(l)Lw={p:e[c].l}}}
+ const dev=[1,-1].filter(s=>sw[s]&&n-1-sw[s].i<=8&&(e[n-1].c-sw[s].x)*s>0&&!(last[s]>=sw[s].i));
+ return{S,dev,ob,trend}}
+const SSC=new WeakMap();
+IND.sss={n:'SMC Star Signals Pro',o:1,p:[],set:1,grp:1,
+ ro:{sens:'3',min:3,htf:'0',buy:1,sell:1,dv:1,inv:1,lv:1,zn:1,st:1,max:30,bu:'#1fd1a5',be:'#ff4d6d'},
+ sch:[['h','Signals'],['sens','Sensitivity','s',[['5','Low (fewer)'],['3','Medium'],['2','High (more)']]],['min','Minimum stars','n',1,5],['htf','Timeframe','s',[['0','Chart'],['300','5m'],['900','15m'],['3600','1h'],['14400','4h']]],
+  ['h','Visibility'],['buy','BUY signals','k'],['sell','SELL signals','k'],['dv','Developing setups','k'],['inv','Invalidated signals','k'],['lv','Entry / SL / TP','k'],['zn','Order blocks','k'],['st','History table','k'],['max','Signals shown','n',1,200],['h','Colours'],['bu','Buy','c'],['be','Sell','c']],
+ f:(d,_,a)=>{const o=Object.assign({},IND.sss.ro,a.o||{}),n=d.length;if(n<60)return[];const key=[d[0].t,d[n-1].t,n,tf,JSON.stringify(o)].join();const hit=SSC.get(a);if(hit&&hit.key==key)return hit.out;
+  const step=Math.max(tf,+o.htf),e=[],ix=[];let cur=null;for(let i=0;i<n-1;i++){const x=d[i],k=Math.floor(x.t/step);if(!cur||cur.k!=k){cur={k,o:x.o,h:x.h,l:x.l,c:x.c};e.push(cur);ix.push(i)}else{cur.h=Math.max(cur.h,x.h);cur.l=Math.min(cur.l,x.l);cur.c=x.c;ix[ix.length-1]=i}}
+  if(cur&&d[n-2].t+tf<(cur.k+1)*step&&Math.floor(d[n-1].t/step)==cur.k){e.pop();ix.pop()}
+  const R=ssRun(e,+o.sens),all=R.S.filter(q=>q.stars>=o.min&&(q.s>0?o.buy:o.sell)),show=all.slice(-o.max),mk=[],sg=[],zs=[],col=s=>s>0?o.bu:o.be,st=k=>'★'.repeat(k)+'☆'.repeat(5-k);
+  show.forEach(q=>{const i=ix[q.i];mk.push({i,y:q.s>0?d[i].l:d[i].h,k:q.s>0?'u':'d',c:col(q.s),l:(q.s>0?'BUY ':'SELL ')+st(q.stars)});if(o.inv&&q.inv!=null)mk.push({i:ix[q.inv],y:q.sl,k:'o',c:'#888',l:'⊘',faint:1})});
+  if(o.dv)R.dev.forEach(s=>{if(s>0?o.buy:o.sell)mk.push({i:n-1,y:s>0?d[n-1].l:d[n-1].h,k:'o',c:col(s),al:.6,faint:1,l:'◌ '+(s>0?'buy':'sell')+' forming'})});
+  const q=all[all.length-1];if(o.lv&&q&&q.res==null)[[q.e,'#999'],[q.sl,o.be],[q.tp,o.bu]].forEach(([y,c])=>sg.push({a:ix[q.i],b:n-1,y,c,w:1.2,dash:3}));
+  if(o.zn)[1,-1].forEach(s=>{const z=R.ob[s];if(z&&R.trend==s)zs.push({a:ix[z.i],b:null,hi:z.hi,lo:z.lo,c:col(s),al:.1,bd:0,l:'OB'})});
+  const out=[GX('z',zs),GX('seg',sg),GX('m',mk)];
+  if(o.st){const rows=[];if(q){const f=v=>v.toFixed(pd);rows.push(['Last',(q.s>0?'BUY ':'SELL ')+st(q.stars),col(q.s)],['Entry / SL / TP',f(q.e)+' / '+f(q.sl)+' / '+f(q.tp),'#999'],['Status',q.inv!=null?'Invalidated':q.res==1?'Target hit':q.res==0?'Stopped':'Open','#999'],['Factors',q.F.join(', '),'#999'])}
+   for(let k=5;k>=o.min;k--){const t=R.S.filter(x=>x.stars==k&&x.res!=null),w=t.filter(x=>x.res).length;rows.push([k+'★ reached 2R',t.length<30?w+' of '+t.length+' (too few)':Math.round(100*w/t.length)+'% of '+t.length,'#999'])}
+   out.push(GX('tab',{t:'Star Signals · score, not probability',r:rows}))}
+  SSC.set(a,{key,out});return out}};
 let act=[{k:'ema',p:[20]},{k:'rsi',p:[14]},{k:'bot',p:[]}];
 try{const s=JSON.parse(localStorage[K('oc')]);if(Array.isArray(s)&&s.length&&s.every(a=>IND[a.k]))act=s}catch(e){}
 let hs=0;try{const s=JSON.parse(localStorage[K('ocp')]);if(MK[s.s]){SRC.value=s.s;sy=s.y;sn=s.n;tf=s.t;ct=s.c;hs=1}}catch(e){}
